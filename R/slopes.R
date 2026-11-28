@@ -205,6 +205,19 @@ robust_vcov_slopes <- function(object, cluster) {
 
 # ----------------------------------------------------- Poisson and binomial
 
+# lgamma(y + th) - lgamma(th) and digamma(y + th) - digamma(th) without cancellation at large
+# th (near-Poisson counts): the direct differences lose ~ log(th) * 1e-16 * th per observation,
+# a spurious log-likelihood gain of several units at th ~ 1e12 that the optimiser climbs.
+# lbeta() uses the lgamma corrections internally; the digamma expansion error is O(th^-4)
+nb_lgdiff <- function(y, th) {
+  th <- th + 0 * y; r <- numeric(length(y)); i <- y > 0
+  r[i] <- lgamma(y[i]) - lbeta(th[i], y[i]); r
+}
+nb_dgdiff <- function(y, th) {
+  if (th <= 1e5) return(digamma(y + th) - digamma(th))
+  log1p(y / th) + 1 / (2 * th) - 1 / (2 * (th + y)) + 1 / (12 * th^2) - 1 / (12 * (th + y)^2)
+}
+
 #' Observation log-density and its eta-derivatives
 #'
 #' Returns a function of `eta` (a vector or a matrix of columns of `eta`)
@@ -233,14 +246,14 @@ slopes_obs_terms <- function(family, y) {
     return(function(eta, deriv = 1L, alpha) {
       th <- exp(alpha)
       lp <- stats::plogis(eta - alpha, log.p = TRUE); lq <- stats::plogis(alpha - eta, log.p = TRUE)
-      ll <- lgamma(y + th) - lgamma(th) - lfy + th * lq + y * lp
+      ll <- nb_lgdiff(y, th) - lfy + th * lq + y * lp
       if (!deriv) return(ll)
       p <- exp(lp); q <- exp(lq)
       d1 <- y * q - th * p
       w <- (th + y) * p * q
       out <- list(ll = ll, d1 = d1, w = w, w1 = w * (q - p))
       if (deriv >= 2L) {
-        out$da_ll <- th * (digamma(y + th) - digamma(th) + lq + 1 - q * (1 + y / th))
+        out$da_ll <- th * (nb_dgdiff(y, th) + lq + p - y * q / th)
         out$da_d1 <- d1 * p
         out$da_w <- p * q * (2 * th * p + y * (p - q))
       }

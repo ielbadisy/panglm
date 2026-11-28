@@ -275,3 +275,25 @@ test_that("random slopes give clear errors outside their scope", {
   expect_error(panglm(y ~ x, data = d, index = idx, model = "random", random = ~ time_na),
                "missing values")
 })
+
+test_that("NB2 terms stay exact at large theta (no lgamma cancellation)", {
+  for (th in c(2, 1e3, 1e8, exp(29.9))) for (y in c(0, 7, 1500)) {
+    ex <- if (y) sum(log(th + 0:(y - 1))) else 0; ed <- if (y) sum(1 / (th + 0:(y - 1))) else 0
+    expect_equal(nb_lgdiff(y, th), ex, tolerance = 1e-12)
+    expect_equal(nb_dgdiff(y, th), ed, tolerance = 1e-10)
+  }
+})
+
+test_that("NB2 random slopes on large Poisson counts reach the Poisson GLMM optimum", {
+  skip_if_not_installed("glmmTMB")
+  set.seed(6); G <- 50; T <- 7
+  d <- data.frame(id = rep(seq_len(G), each = T), time = rep(0:(T - 1), G))
+  b1 <- stats::rnorm(G, 0, 0.4); b2 <- stats::rnorm(G, 0, 0.02)
+  d$yc <- stats::rpois(G * T, exp(7 + b1[d$id] + (0.03 + b2[d$id]) * d$time))
+  f <- suppressWarnings(panglm(yc ~ time, data = d, index = c("id", "time"), model = "random",
+                               family = "negbin", random = ~ time))
+  g <- glmmTMB::glmmTMB(yc ~ time + (time | id), data = d, family = poisson)
+  # theta runs to the Poisson limit; 1.7.8 overshot the Poisson log-likelihood by ~11 here
+  expect_lt(abs(as.numeric(logLik(f)) - as.numeric(logLik(g))), 0.05)
+  expect_equal(coef(f)[["time"]], glmmTMB::fixef(g)$cond[["time"]], tolerance = 1e-4)
+})
