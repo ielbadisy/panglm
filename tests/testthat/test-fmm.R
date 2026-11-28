@@ -225,3 +225,26 @@ test_that("predict(type = \"class\") returns modal class labels", {
                    rep(as.integer(which.max(a$prior_mean)), 2L))
   expect_error(predict(a, newdata = nd, type = "posterior"), "estimation sample")
 })
+
+test_that("NB2 mixture on Poisson counts: exact log-likelihood near the Poisson limit", {
+  y <- c(0, 3, 40)
+  for (th in c(5, 1e6, 1e12)) {
+    expect_equal(nb_lgdiff(y, th), vapply(y, function(v) sum(log(th + seq_len(v) - 1)), 0),
+                 tolerance = 1e-10)
+    expect_equal(nb_dgdiff(y, th), vapply(y, function(v) sum(1 / (th + seq_len(v) - 1)), 0),
+                 tolerance = 1e-10)
+  }
+  set.seed(4); N <- 400; TT <- 4
+  d <- data.frame(id = rep(seq_len(N), each = TT), t = rep(seq_len(TT), N), x = rnorm(N * TT))
+  hi <- rep(rbinom(N, 1, 0.4), each = TT)
+  d$y <- rpois(N * TT, exp(ifelse(hi == 1, 2 + 0.5 * d$x, 0.3 + 0.2 * d$x)))
+  p <- panfmm(y ~ x, d, c("id", "t"), k = 2, family = "poisson", nstart = 3, seed = 1)
+  a <- panfmm(y ~ x, d, c("id", "t"), k = 2, family = "negbin", nstart = 3, seed = 1)
+  X <- cbind(1, d$x)
+  lf <- sapply(1:2, function(c) rowsum(dnbinom(d$y, size = a$theta[c], mu = exp(X %*% a$classcoef[, c]),
+                                               log = TRUE), d$id)[, 1])
+  # before 1.7.10 one theta ran to 3e13 and the reported loglik was 133 units too high
+  expect_equal(a$loglik, sum(log(exp(lf) %*% a$prior_mean)), tolerance = 1e-8)
+  expect_gt(a$loglik - p$loglik, -0.05)
+  expect_lt(a$loglik - p$loglik, 1)
+})
