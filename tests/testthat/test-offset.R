@@ -82,3 +82,35 @@ test_that("a zero offset leaves the compiled fit unchanged", {
   b <- panglm(n ~ x, d, index = c("id", "t"), family = "poisson")
   expect_identical(coef(a), coef(b)); expect_null(a$offset)
 })
+
+test_that("random slopes with an offset match glmmTMB and the gaussian shifted response", {
+  skip_if_missing("glmmTMB")
+  set.seed(7)
+  d <- data.frame(id = rep(1:40, each = 6), t = rep(0:5, 40))
+  b <- MASS::mvrnorm(40, c(0, 0), matrix(c(0.3, 0.02, 0.02, 0.01), 2))
+  d$lp <- log(runif(240, 50, 500)) + rep(rnorm(40, 0, 0.3), each = 6)
+  eta <- -3 + 0.05 * d$t + b[d$id, 1] + b[d$id, 2] * d$t + d$lp
+  d$n <- MASS::rnegbin(240, exp(eta), theta = 20)
+  d$y <- eta + rnorm(240, 0, 0.2)
+  for (cs in list(list("negbin", glmmTMB::nbinom2(), "n"), list("poisson", poisson(), "n"))) {
+    f <- reformulate("t", cs[[3]])
+    a <- panglm(f, d, index = c("id", "t"), model = "random", family = cs[[1]], random = ~t,
+                offset = "lp", R = 15)
+    g <- glmmTMB::glmmTMB(update(f, . ~ . + (1 + t | id)), d, family = cs[[2]], offset = lp)
+    expect_equal(coef(a), glmmTMB::fixef(g)$cond, tolerance = 1e-4, info = cs[[1]])
+    expect_equal(unname(sqrt(diag(vcov(a)))), unname(sqrt(diag(vcov(g)$cond))), tolerance = 1e-2,
+                 info = cs[[1]])
+    o <- panglm(update(f, . ~ . + offset(lp)), d, index = c("id", "t"), model = "random",
+                family = cs[[1]], random = ~t, R = 15)
+    expect_equal(coef(o), coef(a), tolerance = 1e-8)
+    nd <- d[c(3, 100), ]
+    expect_equal(unname(predict(a, newdata = nd, type = "link")),
+                 as.numeric(cbind(1, nd$t) %*% coef(a)) + nd$lp, tolerance = 1e-10)
+  }
+  a <- panglm(y ~ t, d, index = c("id", "t"), model = "random", random = ~t, offset = "lp")
+  s <- panglm(I(y - lp) ~ t, d, index = c("id", "t"), model = "random", random = ~t)
+  expect_equal(coef(a), coef(s), tolerance = 1e-10)
+  expect_equal(unname(fitted(a)), unname(fitted(s)) + d$lp, tolerance = 1e-8)
+  expect_error(panglm(n ~ t, d, index = c("id", "t"), model = "random", family = "poisson",
+                      offset = "lp"), "random slopes")
+})
