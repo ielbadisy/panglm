@@ -1,5 +1,16 @@
 # Changelog
 
+## panglm 1.7.7
+
+- `offset` (and [`offset()`](https://rdrr.io/r/stats/offset.html) terms)
+  now work for `model = "random"` with random slopes
+  (`random = ~ time`), for the Gaussian, Poisson, negative binomial,
+  gamma and binomial families, e.g. counts per head with
+  `offset = "log_population"`. The NB2 and Poisson fits equal `glmmTMB`
+  with `offset =` to 1e-4; `predict(newdata)` adds the offset of
+  `newdata`. Random-intercept-only random-effects fits still reject a
+  nonzero offset.
+
 ## panglm 1.7.6
 
 - [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of an

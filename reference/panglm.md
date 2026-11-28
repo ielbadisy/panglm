@@ -104,9 +104,13 @@ panglm(
 - offset:
 
   optional model offset (the name of a column of `data` or a numeric
-  vector with one value per row of `data`). Nonzero offsets, including
-  offsets specified in `formula`, are rejected explicitly rather than
-  ignored.
+  vector with one value per row of `data`), added to any
+  [`offset()`](https://rdrr.io/r/stats/offset.html) terms of `formula`,
+  e.g. `offset(log(population))` for counts per head. Offsets are
+  supported for `model = "pooling"` and for `model = "random"` with
+  random slopes, with families `"gaussian"`, `"poisson"`, `"binomial"`,
+  `"negbin"` and `"gamma"`; other models reject a nonzero offset rather
+  than ignore it.
 
 - na.action:
 

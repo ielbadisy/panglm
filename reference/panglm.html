@@ -11,7 +11,7 @@ package vignette for the estimators currently implemented per family."><meta pro
 
     <a class="navbar-brand me-2" href="../index.html">panglm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,8 +148,11 @@ errors. Weighted fixed-effects fits are rejected.</p></dd>
 
 <dt id="arg-offset">offset<a class="anchor" aria-label="anchor" href="#arg-offset"></a></dt>
 <dd><p>optional model offset (the name of a column of <code>data</code> or a
-numeric vector with one value per row of <code>data</code>). Nonzero offsets, including offsets
-specified in <code>formula</code>, are rejected explicitly rather than ignored.</p></dd>
+numeric vector with one value per row of <code>data</code>), added to any <code><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset()</a></code> terms of
+<code>formula</code>, e.g. <code>offset(log(population))</code> for counts per head. Offsets are supported
+for <code>model = "pooling"</code> and for <code>model = "random"</code> with random slopes, with families
+<code>"gaussian"</code>, <code>"poisson"</code>, <code>"binomial"</code>, <code>"negbin"</code> and <code>"gamma"</code>; other models
+reject a nonzero offset rather than ignore it.</p></dd>
 
 
 <dt id="arg-na-action">na.action<a class="anchor" aria-label="anchor" href="#arg-na-action"></a></dt>
