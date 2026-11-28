@@ -22,7 +22,8 @@ random_contrib <- function(family, X, y, group, R = 21L) {
         d <- exp(theta[k + 1L])
         Li <- as.numeric(rowsum(exp(eta), group))
         lnA <- as.numeric(rowsum(y * eta + base, group))
-        list(ll = lnA + d * log(d) - (d + Yi) * log(Li + d) + lgamma(d + Yi) - lgamma(d))
+        # exact near the Poisson limit (large d), where the direct lgamma difference cancels
+        list(ll = lnA + nb_lgdiff(Yi, d) - d * log1p(Li / d) - Yi * log(Li + d))
       }
     },
     negbin = {
