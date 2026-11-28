@@ -443,12 +443,12 @@ fmm_component <- function(spec, block, score = FALSE) {
   } else {
     th <- exp(block[p + 1L])
     mu <- exp(eta)
-    ll <- lgamma(y + th) - lgamma(th) - spec$lgy + th * log(th) + y * eta -
-      (y + th) * log(th + mu)
+    # log1p() and nb_lgdiff() keep the terms exact near the Poisson limit (large th)
+    la <- log1p(mu / th)
+    ll <- nb_lgdiff(y, th) - spec$lgy - th * la + y * (eta - log(th + mu))
     if (score) {
       sc <- cbind(X * ((y - mu) * th / (th + mu)),
-                  th * (digamma(y + th) - digamma(th) + log(th) + 1 -
-                          log(th + mu) - (y + th) / (th + mu)))
+                  th * (nb_dgdiff(y, th) - la + (mu - y) / (th + mu)))
     }
   }
   list(ll = ll, mu = mu, score = if (score) sc else NULL)
@@ -592,7 +592,7 @@ fmm_mstep_negbin <- function(X, y, w, block, offset = 0, maxit = 5L, tol = 1e-8)
     bnew <- fit$coefficients
     if (anyNA(bnew)) break
     mu <- exp(as.numeric(X %*% bnew) + offset)
-    s_th <- digamma(y + th) - digamma(th) + log(th) + 1 - log(th + mu) - (y + th) / (th + mu)
+    s_th <- nb_dgdiff(y, th) - log1p(mu / th) + (mu - y) / (th + mu)
     h_th <- trigamma(y + th) - trigamma(th) + 1 / th - 2 / (th + mu) + (y + th) / (th + mu)^2
     g <- sum(w * th * s_th)
     h <- sum(w * (th * s_th + th^2 * h_th))
