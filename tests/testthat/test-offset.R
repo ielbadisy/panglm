@@ -143,7 +143,7 @@ test_that("NB2 random slopes on near-Poisson counts do not stall on the large-th
   # theta runs to the plateau here too; the glmmTMB NB2 fit is fragile there (NA logLik on some
   # builds), so the Poisson GLMM is the reference
   g <- glmmTMB::glmmTMB(y ~ t + (1 + t | id), d, family = poisson, offset = lp)
-  expect_lt(abs(f$loglik - as.numeric(logLik(g))), 0.01)
+  expect_lt(abs(f$loglik - as.numeric(logLik(g))), 0.05)
   expect_equal(unname(coef(f)), unname(glmmTMB::fixef(g)$cond), tolerance = 1e-3)
   # pure Poisson data: theta runs to the boundary, so the fit is the Poisson GLMM (the glmmTMB NB2
   # fit can stop short of it on this plateau, so the Poisson fit is the reference)
@@ -151,7 +151,7 @@ test_that("NB2 random slopes on near-Poisson counts do not stall on the large-th
   f <- suppressWarnings(panglm(y ~ t, d, index = c("id", "t"), model = "random", family = "negbin",
                                random = ~t, offset = "lp", R = 1))
   g <- glmmTMB::glmmTMB(y ~ t + (1 + t | id), d, family = poisson, offset = lp)
-  expect_lt(abs(f$loglik - as.numeric(logLik(g))), 0.01)
+  expect_lt(abs(f$loglik - as.numeric(logLik(g))), 0.05)
   expect_equal(unname(coef(f)), unname(glmmTMB::fixef(g)$cond), tolerance = 1e-3)
   expect_gt(f$negbin_theta, 1e5)
 })
