@@ -106,3 +106,24 @@ test_that("negbin random effects falls back to the generic optimizer", {
   expect_true(is.finite(m$loglik) && m$loglik < 0)
   expect_true(all(is.finite(sqrt(diag(vcov(m))))))
 })
+
+test_that("weighted Poisson-gamma fit without heterogeneity reaches the Poisson GLM", {
+  expect_equal(nb_lgdiff(c(0, 5, 60), 1e9), c(0, sum(log(1e9 + 0:4)), sum(log(1e9 + 0:59))),
+               tolerance = 1e-12)
+  set.seed(2); N <- 500; Tt <- 6
+  d <- data.frame(id = rep(1:N, each = Tt), t = rep(1:Tt, N), x = rnorm(N * Tt))
+  d$y <- rpois(N * Tt, exp(1 + 0.5 * d$x))
+  d$w <- rep(rep(1:2, N / 2), each = Tt)
+  f <- suppressWarnings(panglm(y ~ x, d, index = c("id", "t"), model = "random",
+                               family = "poisson", weights = d$w))
+  g <- glm(y ~ x, poisson, d, weights = w)
+  dd <- f$dispersion_param; wi <- d$w[!duplicated(d$id)]
+  Yi <- rowsum(d$y, d$id)[, 1]; Li <- rowsum(exp(f$linear.predictors), d$id)[, 1]
+  ex <- sum(d$w * (d$y * f$linear.predictors - lgamma(d$y + 1))) +
+    sum(wi * (vapply(Yi, function(v) sum(log(dd + seq_len(v) - 1)), 0) - dd * log1p(Li / dd) -
+                Yi * log(Li + dd)))
+  # before 1.7.10 the lgamma cancellation stalled the fit at d = 4e5, 0.0024 below the GLM
+  expect_lt(abs(f$loglik - ex), 1e-8)
+  expect_gt(f$loglik - as.numeric(logLik(g)), -1e-3)
+  expect_lt(f$loglik - as.numeric(logLik(g)), 1e-6)
+})

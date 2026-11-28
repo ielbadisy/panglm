@@ -12,6 +12,11 @@
 * Two-way within NB2 fits (`model = "within", effect = "twoways"`) compute the profile
   log-likelihood in `theta` without the `lgamma()` cancellation near its 1e6 bound: on Poisson
   counts (2,400 obs) the reported log-likelihood was 5e-6 too high, now exact to 1e-8.
+* Weighted Poisson random-effects fits (gamma heterogeneity, `model = "random"`) compute the
+  individual log-likelihood without the `lgamma()` cancellation at large `d` (no
+  heterogeneity). On Poisson counts the fit used to stall at `d` = 4e5, 0.0024
+  log-likelihood units below the Poisson GLM; it now reaches it to 3e-5. The individual scores
+  behind cluster-robust random-effects covariances use the same exact terms.
 
 # panglm 1.7.9
 
