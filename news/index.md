@@ -1,5 +1,16 @@
 # Changelog
 
+## panglm 1.7.9
+
+- Negative binomial random-slope fits near the Poisson limit no longer
+  overstate the log-likelihood: `lgamma(y + theta) - lgamma(theta)` and
+  the matching digamma difference are now computed without cancellation
+  (via [`lbeta()`](https://rdrr.io/r/base/Special.html) and an
+  asymptotic expansion). At `theta` around 1e12 the direct differences
+  gained several log-likelihood units of rounding error, which the
+  optimiser climbed, giving slopes off by up to 1e-3 and a spurious
+  non-convergence warning. Fits with moderate `theta` are unchanged.
+
 ## panglm 1.7.8
 
 - Negative binomial random-slope fits no longer fail on counts close to
