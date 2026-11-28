@@ -70,8 +70,11 @@ Swamy-Arora FGLS (as \code{method = "ml"}). Use \code{vcov = "cluster"} for desi
 errors. Weighted fixed-effects fits are rejected.}
 
 \item{offset}{optional model offset (the name of a column of \code{data} or a
-numeric vector with one value per row of \code{data}). Nonzero offsets, including offsets
-specified in \code{formula}, are rejected explicitly rather than ignored.}
+numeric vector with one value per row of \code{data}), added to any \code{offset()} terms of
+\code{formula}, e.g. \code{offset(log(population))} for counts per head. Offsets are supported
+for \code{model = "pooling"} and for \code{model = "random"} with random slopes, with families
+\code{"gaussian"}, \code{"poisson"}, \code{"binomial"}, \code{"negbin"} and \code{"gamma"}; other models
+reject a nonzero offset rather than ignore it.}
 
 \item{na.action}{missing-data action passed to \code{\link[stats:model.frame]{stats::model.frame()}}}
 

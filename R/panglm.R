@@ -57,8 +57,11 @@
 #'   Swamy-Arora FGLS (as `method = "ml"`). Use `vcov = "cluster"` for design-based standard
 #'   errors. Weighted fixed-effects fits are rejected.
 #' @param offset optional model offset (the name of a column of `data` or a
-#'   numeric vector with one value per row of `data`). Nonzero offsets, including offsets
-#'   specified in `formula`, are rejected explicitly rather than ignored.
+#'   numeric vector with one value per row of `data`), added to any `offset()` terms of
+#'   `formula`, e.g. `offset(log(population))` for counts per head. Offsets are supported
+#'   for `model = "pooling"` and for `model = "random"` with random slopes, with families
+#'   `"gaussian"`, `"poisson"`, `"binomial"`, `"negbin"` and `"gamma"`; other models
+#'   reject a nonzero offset rather than ignore it.
 #' @param na.action missing-data action passed to [stats::model.frame()]
 #' @param effect one of `"individual"` or `"twoways"` (individual + time
 #'   fixed effects). `"twoways"` is implemented for `model = "within"`
@@ -462,10 +465,11 @@ panglm <- function(formula, data, index,
     formula_offset <- (formula_offset %||% 0) + offset[model_rows]
   }
   if (!is.null(formula_offset) && all(formula_offset == 0)) formula_offset <- NULL
-  if (!is.null(formula_offset) && (model != "pooling" ||
+  if (!is.null(formula_offset) && (!(model == "pooling" || (model == "random" && slopes)) ||
       !family$family %in% c("gaussian", "poisson", "binomial", "negbin", "gamma"))) {
-    stop("nonzero offsets are supported for model = 'pooling' with family = 'gaussian', ",
-         "'poisson', 'binomial', 'negbin' or 'gamma' only", call. = FALSE)
+    stop("nonzero offsets are supported for model = 'pooling', and for model = 'random' with ",
+         "random slopes, with family = 'gaussian', 'poisson', 'binomial', 'negbin' or 'gamma' only",
+         call. = FALSE)
   }
   y <- stats::model.response(mf)
   ordered_levels <- NULL
@@ -590,7 +594,8 @@ panglm <- function(formula, data, index,
       fit_within(X_noint, y, family, group_start, group_size, maxit, tol)
     },
     random  = if (slopes) {
-      fit_random_slopes(X_full, y, Z_random, family, group_size, R, maxit, tol)
+      fit_random_slopes(X_full, y, Z_random, family, group_size, R, maxit, tol,
+                        if (!is.null(formula_offset)) formula_offset[ord])
     } else if (is.null(prior_weights) && method != "swar") {
       fit_random_gaussian_lik(X_full, y, group_start, group_size, method == "reml")
     } else if (is.null(prior_weights)) {
@@ -658,7 +663,7 @@ panglm <- function(formula, data, index,
   }
   if (is.null(fit$linear.predictors)) {
     fit$linear.predictors <- if (model == "random") {
-      as.numeric(X_full %*% fit$coefficients)
+      as.numeric(X_full %*% fit$coefficients) + (fit$offset %||% 0)
     } else if (family$family == "gaussian") {
       fit$fitted.values
     } else if (!is.null(fit$fitted.values)) {

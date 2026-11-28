@@ -47,7 +47,7 @@ slopes_z <- function(random, data) {
 #'
 #' @keywords internal
 #' @noRd
-fit_random_slopes <- function(X, y, Z, family, group_size, R, maxit, tol) {
+fit_random_slopes <- function(X, y, Z, family, group_size, R, maxit, tol, off = NULL) {
   group <- rep(seq_along(group_size), group_size)
   qr_z <- qr(Z, tol = 1e-7)
   if (qr_z$rank < ncol(Z)) {
@@ -55,9 +55,9 @@ fit_random_slopes <- function(X, y, Z, family, group_size, R, maxit, tol) {
          call. = FALSE)
   }
   out <- if (family$family == "gaussian") {
-    fit_slopes_gaussian(X, y, Z, group, maxit, tol)
+    fit_slopes_gaussian(X, y, Z, group, maxit, tol, off)
   } else {
-    fit_slopes_glm(X, y, Z, group, family, R, maxit, tol)
+    fit_slopes_glm(X, y, Z, group, family, R, maxit, tol, off)
   }
   r <- ncol(Z)
   out$npar <- ncol(X) + r * (r + 1L) / 2L +
@@ -112,8 +112,9 @@ slopes_gaussian_profile <- function(par, cp, XtX, Xty, yty, n, r) {
        sigma2 = sigma2, XVX = XVX, L = L)
 }
 
-fit_slopes_gaussian <- function(X, y, Z, group, maxit, tol) {
+fit_slopes_gaussian <- function(X, y, Z, group, maxit, tol, off = NULL) {
   n <- length(y); r <- ncol(Z); k <- ncol(X)
+  if (!is.null(off)) y <- y - off  # identity link: the offset moves the response
   cp <- slopes_crossprods(X, y, Z, group)
   XtX <- crossprod(X); Xty <- crossprod(X, y); yty <- sum(y^2)
   lt <- lower.tri(diag(r), diag = TRUE)
@@ -154,7 +155,7 @@ fit_slopes_gaussian <- function(X, y, Z, group, maxit, tol) {
   if (r == 1L) ranef <- matrix(ranef, ncol = 1L)
   colnames(ranef) <- colnames(Z)
 
-  eta <- as.numeric(X %*% coefs)
+  eta <- as.numeric(X %*% coefs) + (off %||% 0)
   list(coefficients = coefs, vcov = vcov, fitted.values = eta,
        loglik = -pr$dev / 2, dispersion = pr$sigma2, sigma_v2 = pr$sigma2,
        varcomp = varcomp, ranef = ranef, slopes_lambda = pr$L,
@@ -171,7 +172,7 @@ fit_slopes_gaussian <- function(X, y, Z, group, maxit, tol) {
 #' @noRd
 slopes_gaussian_scores <- function(object) {
   group <- rep(seq_along(object$group_size), object$group_size)
-  e <- object$y - as.numeric(object$X %*% object$coefficients)
+  e <- object$y - as.numeric(object$X %*% object$coefficients) - (object$offset %||% 0)
   L <- object$slopes_lambda; r <- ncol(L)
   idx <- split(seq_along(group), group)
   t(vapply(idx, function(rows) {
@@ -405,7 +406,7 @@ slopes_lfactor <- function(par, q) {
 #'
 #' @keywords internal
 #' @noRd
-slopes_glm_contrib <- function(family, X, y, Z, group, R) {
+slopes_glm_contrib <- function(family, X, y, Z, group, R, off = NULL) {
   k <- ncol(X); G <- max(group); q <- ncol(Z)
   obs_alpha <- slopes_obs_terms(family, y)
   has_alpha <- family$family %in% c("negbin", "gamma")
@@ -431,7 +432,7 @@ slopes_glm_contrib <- function(family, X, y, Z, group, R) {
     obs <- function(eta, deriv = 1L) obs_alpha(eta, deriv, alpha)
     Zt <- Z %*% L
     ZZ <- Zt[, pairs$row, drop = FALSE] * Zt[, pairs$col, drop = FALSE]
-    eta0 <- as.numeric(X %*% beta)
+    eta0 <- as.numeric(X %*% beta) + (off %||% 0)
     lin <- function(u) eta0 + rowSums(Zt * u[group, , drop = FALSE])
     hfun <- function(u) {
       as.numeric(rs(obs(lin(u), deriv = 0L))) - 0.5 * rowSums(u^2) - half_log_2pi
@@ -610,7 +611,7 @@ slopes_nodes <- function(R, q) {
   R
 }
 
-fit_slopes_glm <- function(X, y, Z, group, family, R, maxit, tol) {
+fit_slopes_glm <- function(X, y, Z, group, family, R, maxit, tol, off = NULL) {
   if (!family$family %in% c("poisson", "binomial", "negbin", "gamma")) {
     stop("random slopes are available for family = 'gaussian', 'poisson', 'negbin', ",
          "'gamma' and 'binomial' (logit or probit) only", call. = FALSE)
@@ -621,7 +622,13 @@ fit_slopes_glm <- function(X, y, Z, group, family, R, maxit, tol) {
   k <- ncol(X); G <- max(group); q <- ncol(Z)
   R <- slopes_nodes(R, q)
   alpha0 <- NULL
-  if (family$family == "negbin") {
+  if (!is.null(off)) {
+    # pooled start with the offset (the compiled IRLS has none)
+    pooled <- fit_pooled_r(X, y, family, off, NULL, maxit, tol)
+    b0 <- as.numeric(pooled$coefficients)
+    if (family$family == "negbin") alpha0 <- log(pooled$theta)
+    if (family$family == "gamma") alpha0 <- -log(max(1e-3, pooled$dispersion))
+  } else if (family$family == "negbin") {
     pooled <- negbin_irls_fit_cpp(X, y, maxit, tol, NULL)
     b0 <- as.numeric(pooled$coefficients)
     alpha0 <- log(pooled$theta)
@@ -638,7 +645,7 @@ fit_slopes_glm <- function(X, y, Z, group, family, R, maxit, tol) {
   }, numeric(1))
   l0 <- ifelse(vi$row == vi$col, ifelse(vi$row == 1L, 0.5, 0.2 / sz[vi$row]), 0)
   start <- c(b0, l0, alpha0)
-  contrib <- slopes_glm_contrib(family, X, y, Z, group, R)
+  contrib <- slopes_glm_contrib(family, X, y, Z, group, R, off)
   res <- ml_optimize(start, contrib, rep(1, G), maxit, tol)
   # recover the modes at the optimum
   contrib(res$theta, FALSE)
@@ -654,7 +661,7 @@ fit_slopes_glm <- function(X, y, Z, group, family, R, maxit, tol) {
   dimnames(vcov) <- list(colnames(X), colnames(X))
   varcomp <- tcrossprod(L)
   dimnames(varcomp) <- list(colnames(Z), colnames(Z))
-  eta <- as.numeric(X %*% coefs)
+  eta <- as.numeric(X %*% coefs) + (off %||% 0)
   dispersion <- 1
   extra <- list()
   if (!is.null(alpha0)) {
