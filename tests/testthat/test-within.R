@@ -59,6 +59,27 @@ test_that("two-way FE negbin matches fixest::fenegbin exactly", {
   expect_equal(unname(f$theta), unname(fx$theta), tolerance = 1e-3)
 })
 
+test_that("two-way NB2 on Poisson counts: exact loglik at the theta bound, fepois optimum", {
+  skip_if_missing("fixest")
+  set.seed(3)
+  N <- 300; Tt <- 8
+  d <- data.frame(id = rep(1:N, each = Tt), time = rep(1:Tt, N))
+  d$x1 <- rnorm(N * Tt)
+  d$y <- rpois(N * Tt, exp(1 + 0.5 * d$x1 + rep(rnorm(N, sd = 0.6), each = Tt) +
+                             rep(rnorm(Tt, sd = 0.3), N)))
+  f <- suppressWarnings(panglm(y ~ x1, data = d, index = c("id", "time"), model = "within",
+                               family = "negbin", effect = "twoways"))
+  fx <- fixest::fepois(y ~ x1 | id + time, data = d)
+  th <- f$theta; mu <- fitted(f); y <- d$y
+  ex <- sum(vapply(y, function(v) sum(log(th + seq_len(v) - 1)), 0) - lgamma(y + 1) -
+              th * log1p(mu / th) + y * log(mu / (th + mu)))
+  # before 1.7.10 lgamma cancellation added 5e-6 here
+  expect_lt(abs(f$loglik - ex), 1e-8)
+  expect_lt(f$loglik - as.numeric(logLik(fx)), 1e-6)
+  expect_gt(f$loglik - as.numeric(logLik(fx)), -0.05)
+  expect_equal(unname(coef(f)), unname(coef(fx)), tolerance = 1e-5)
+})
+
 test_that("within binomial (conditional logit) matches survival::clogit exactly", {
   skip_if_missing("survival")
   skip_if_missing("pglm")
