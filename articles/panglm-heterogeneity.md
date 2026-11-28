@@ -78,9 +78,9 @@ summary(rs)
 #> Residual df: 596  Iterations: 16
 head(rs$ranef, 3)
 #>   (Intercept)        year
-#> 1  0.24559342 -0.02712744
-#> 2 -0.32250431  0.10527656
-#> 3  0.05620226  0.01557889
+#> 1  0.24559340 -0.02712743
+#> 2 -0.32250423  0.10527653
+#> 3  0.05620227  0.01557888
 ```
 
 The average decline is 47 mL a year, 17 mL faster in smokers. The SD of
@@ -137,7 +137,7 @@ summary(rp)
 #> Dispersion parameter: 1 
 #> Random effects (SD): (Intercept) 0.2760, year 0.1248 
 #> Random-effects correlation: year ~ (Intercept) 0.3433 
-#> Residual df: 594  Iterations: 41
+#> Residual df: 594  Iterations: 35
 ```
 
 The exacerbation rate rises by about 10% a year on average; the slope SD

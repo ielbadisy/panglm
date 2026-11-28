@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">panglm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,10 @@
       <small>Source: <a href="https://github.com/ielbadisy/panglm/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.7.8" id="panglm-178">panglm 1.7.8<a class="anchor" aria-label="anchor" href="#panglm-178"></a></h2>
+<ul><li>Negative binomial random-slope fits no longer fail on counts close to Poisson (large <code>theta</code>): the NB2 log-likelihood terms are computed in <code>mu / (theta + mu)</code>, which stays finite where <code>exp(eta)</code> overflows at outer quadrature nodes (NaN scores before), and BHHH steps precede the quasi-Newton search, whose first step could overshoot onto the flat large-<code>theta</code> plateau and stall there (e.g. log-likelihood -1e100, theta 1e11).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.7.7" id="panglm-177">panglm 1.7.7<a class="anchor" aria-label="anchor" href="#panglm-177"></a></h2>
 <ul><li>
