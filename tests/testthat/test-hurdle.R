@@ -82,9 +82,10 @@ test_that("panhurdle() supports an NB2 positive-count component", {
   mu <- exp(0.3 + 0.4 * d$x1 + rep(rnorm(N, sd = 0.3), each = Tt))
   d$y <- stats::rnbinom(nrow(d), size = 3, mu = mu)
 
-  fit <- suppressMessages(
+  # this small sample sits on the Poisson plateau: theta goes to its bound
+  expect_warning(fit <- suppressMessages(
     panhurdle(y ~ x1, d, index = c("id", "time"), family = "negbin")
-  )
+  ), "upper bound")
   expect_identical(fit$count_family, "negbin")
   expect_true(is.finite(fit$count$theta) && fit$count$theta > 0)
   expect_true(is.finite(fit$count$coefficients["x1"]))
@@ -105,6 +106,36 @@ test_that("NB2 count part reaches the Poisson limit when the counts are underdis
   expect_true(nb$theta > 1e6)
   expect_equal(unname(nb$coefficients), unname(po$coefficients), tolerance = 1e-4)
   expect_equal(nb$loglik, po$loglik, tolerance = 1e-6)
+})
+
+test_that("NB2 count part keeps an exact log-likelihood near the Poisson limit", {
+  y <- c(1, 3, 40)
+  for (th in c(5, 1e6, 1e8)) {
+    expect_equal(nb_lgdiff(y, th), vapply(y, function(v) sum(log(th + seq_len(v) - 1)), 0),
+                 tolerance = 1e-10)
+    expect_equal(nb_dgdiff(y, th), vapply(y, function(v) sum(1 / (th + seq_len(v) - 1)), 0),
+                 tolerance = 1e-10)
+    expect_equal(nb_tgdiff(y, th), vapply(y, function(v) -sum(1 / (th + seq_len(v) - 1)^2), 0),
+                 tolerance = 1e-10)
+  }
+  set.seed(31)
+  n <- 3000
+  x <- rnorm(n)
+  y <- stats::rpois(n, exp(1 + 0.3 * x))
+  keep <- y > 0
+  g <- rep(seq_len(n / 10), each = 10)[keep]
+  X <- matrix(x[keep], dimnames = list(NULL, "x"))
+  nb <- suppressWarnings(fit_truncated_negbin_dummy(X, y[keep], g, 100, 1e-10))
+  po <- fit_truncated_poisson_dummy(X, y[keep], g, 100, 1e-10)
+  mu <- exp(drop(X %*% nb$coefficients) + nb$individual_effects[match(g, sort(unique(g)))])
+  yk <- y[keep]; th <- nb$theta; la <- log1p(mu / th)
+  # exact reference: dnbinom() itself carries ~1e-6 rounding error here
+  ex <- sum(vapply(yk, function(v) sum(log(th + seq_len(v) - 1)), 0) - lgamma(yk + 1) - th * la +
+              yk * log(mu / (th + mu)) - log(-expm1(-th * la)))
+  # before 1.7.10 lgamma cancellation put the loglik 8e-5 above both
+  expect_lt(abs(nb$loglik - ex), 1e-8)
+  expect_lt(nb$loglik - po$loglik, 1e-6)
+  expect_equal(unname(nb$coefficients), unname(po$coefficients), tolerance = 1e-6)
 })
 
 hurdle_panel <- function(seed = 3, N = 40, Tt = 6) {

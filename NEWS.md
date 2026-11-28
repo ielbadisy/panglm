@@ -5,6 +5,10 @@
   difference instead of `lgamma(y + theta) - lgamma(theta)`. On Poisson counts the direct
   differences gained up to 133 log-likelihood units at `theta` around 3e13, which the
   optimiser climbed. Fits with moderate `theta` are unchanged.
+* `panhurdle(family = "negbin")`: the zero-truncated NB2 count part uses the same exact terms
+  near the Poisson limit, including the trigamma difference in the Hessian (relative error 3e-7
+  at `theta` = 1e8 before, enough to make Newton steps in `log(theta)` oscillate at the
+  bound). On Poisson counts the log-likelihood error drops from 8e-5 to below 1e-8.
 
 # panglm 1.7.9
 

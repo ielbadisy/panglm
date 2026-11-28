@@ -392,7 +392,7 @@ truncated_count_terms <- function(eta, y, s = NULL, family = "poisson", derivs =
   la <- log1p(mu / th)             # log(a / theta)
   q <- -th * la                    # log P(Y = 0)
   l1 <- log(-expm1(q))
-  lf <- lgamma(y + th) - lgamma(th) - lgamma(y + 1) - th * la + y * (eta - log(a))
+  lf <- nb_lgdiff(y, th) - lgamma(y + 1) - th * la + y * (eta - log(a))
   ll <- lf - l1
   if (!derivs) return(list(ll = ll))
   r <- exp(q) / (-expm1(q))        # P0 / (1 - P0)
@@ -403,8 +403,8 @@ truncated_count_terms <- function(eta, y, s = NULL, family = "poisson", derivs =
   q_et <- -mu^2 / a^2
   f_e <- th * (y - mu) / a
   f_ee <- -th * mu * (th + y) / a^2
-  f_t <- digamma(y + th) - digamma(th) - la + (mu - y) / a
-  f_tt <- trigamma(y + th) - trigamma(th) + mu / (th * a) + (y - mu) / a^2
+  f_t <- nb_dgdiff(y, th) - la + (mu - y) / a
+  f_tt <- nb_tgdiff(y, th) + mu / (th * a) + (y - mu) / a^2
   f_et <- (y - mu) * mu / a^2
   rr <- r * (1 + r)
   l_e <- f_e + r * q_e

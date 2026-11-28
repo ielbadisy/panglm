@@ -217,6 +217,12 @@ nb_dgdiff <- function(y, th) {
   if (th <= 1e5) return(digamma(y + th) - digamma(th))
   log1p(y / th) + 1 / (2 * th) - 1 / (2 * (th + y)) + 1 / (12 * th^2) - 1 / (12 * (th + y)^2)
 }
+# trigamma(y + th) - trigamma(th): the 1/x + 1/(2x^2) + 1/(6x^3) series, differenced exactly
+nb_tgdiff <- function(y, th) {
+  if (th <= 1e5) return(trigamma(y + th) - trigamma(th))
+  a <- th + y
+  -y * (1 / (th * a) + (2 * th + y) / (2 * th^2 * a^2) + (3 * th * a + y^2) / (6 * th^3 * a^3))
+}
 
 #' Observation log-density and its eta-derivatives
 #'
