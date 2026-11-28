@@ -114,3 +114,40 @@ test_that("random slopes with an offset match glmmTMB and the gaussian shifted r
   expect_error(panglm(n ~ t, d, index = c("id", "t"), model = "random", family = "poisson",
                       offset = "lp"), "random slopes")
 })
+
+poisson_panel <- function(s) {
+  set.seed(s)
+  d <- expand.grid(t = -6:0, id = 1:50); d <- d[runif(nrow(d)) > 0.25, ]
+  a <- rnorm(50); b <- rnorm(50, 0, 0.015); d$pop <- exp(rnorm(50, 13, 0.8))[d$id]
+  d$y <- rpois(nrow(d), exp(-8.5 + a[d$id] + (0.06 + b[d$id]) * d$t) * d$pop)
+  d$lp <- log(d$pop)
+  d
+}
+
+test_that("NB2 observation terms stay finite at extreme linear predictors", {
+  obs <- panglm:::slopes_obs_terms(list(family = "negbin"), rep(5, 5))
+  o <- obs(c(-800, -50, 0, 50, 800), 2L, 25)
+  for (v in o) expect_false(any(is.nan(v)))
+  y <- c(0, 3, 40); eta <- log(c(2, 5, 30)); al <- 1.3; th <- exp(al); mu <- exp(eta)
+  o <- panglm:::slopes_obs_terms(list(family = "negbin"), y)(eta, 2L, al)
+  expect_equal(o$ll, dnbinom(y, size = th, mu = mu, log = TRUE), tolerance = 1e-12)
+  expect_equal(o$d1, th * (y - mu) / (th + mu), tolerance = 1e-12)
+  expect_equal(o$w, th * mu * (th + y) / (th + mu)^2, tolerance = 1e-12)
+})
+
+test_that("NB2 random slopes on near-Poisson counts do not stall on the large-theta plateau", {
+  skip_if_missing("glmmTMB")
+  d <- poisson_panel(1)
+  f <- suppressWarnings(panglm(y ~ t, d, index = c("id", "t"), model = "random", family = "negbin",
+                               random = ~t, offset = "lp"))
+  g <- glmmTMB::glmmTMB(y ~ t + (1 + t | id), d, family = glmmTMB::nbinom2, offset = lp)
+  expect_equal(f$loglik, as.numeric(logLik(g)), tolerance = 1e-4)
+  expect_equal(unname(coef(f)), unname(glmmTMB::fixef(g)$cond), tolerance = 1e-4)
+  # pure Poisson data: theta runs to the boundary; Laplace reaches at least the glmmTMB optimum
+  d <- poisson_panel(2)
+  f <- suppressWarnings(panglm(y ~ t, d, index = c("id", "t"), model = "random", family = "negbin",
+                               random = ~t, offset = "lp", R = 1))
+  g <- glmmTMB::glmmTMB(y ~ t + (1 + t | id), d, family = glmmTMB::nbinom2, offset = lp)
+  expect_gte(f$loglik, as.numeric(logLik(g)) - 1e-6)
+  expect_gt(f$negbin_theta, 1e5)
+})

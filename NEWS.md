@@ -1,3 +1,11 @@
+# panglm 1.7.8
+
+* Negative binomial random-slope fits no longer fail on counts close to Poisson (large
+  `theta`): the NB2 log-likelihood terms are computed in `mu / (theta + mu)`, which stays
+  finite where `exp(eta)` overflows at outer quadrature nodes (NaN scores before), and BHHH
+  steps precede the quasi-Newton search, whose first step could overshoot onto the flat
+  large-`theta` plateau and stall there (e.g. log-likelihood -1e100, theta 1e11).
+
 # panglm 1.7.7
 
 * `offset` (and `offset()` terms) now work for `model = "random"` with random slopes

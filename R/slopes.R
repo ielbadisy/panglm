@@ -229,18 +229,20 @@ slopes_obs_terms <- function(family, y) {
   }
   if (family$family == "negbin") {
     lfy <- lgamma(y + 1)
+    # in p = mu / (theta + mu): finite for any eta (mu = exp(eta) overflows at outer nodes)
     return(function(eta, deriv = 1L, alpha) {
       th <- exp(alpha)
-      mu <- exp(eta)
-      tm <- th + mu
-      ll <- lgamma(y + th) - lgamma(th) - lfy + th * alpha + y * eta - (y + th) * log(tm)
+      lp <- stats::plogis(eta - alpha, log.p = TRUE); lq <- stats::plogis(alpha - eta, log.p = TRUE)
+      ll <- lgamma(y + th) - lgamma(th) - lfy + th * lq + y * lp
       if (!deriv) return(ll)
-      w <- th * mu * (th + y) / tm^2
-      out <- list(ll = ll, d1 = th * (y - mu) / tm, w = w, w1 = w * (th - mu) / tm)
+      p <- exp(lp); q <- exp(lq)
+      d1 <- y * q - th * p
+      w <- (th + y) * p * q
+      out <- list(ll = ll, d1 = d1, w = w, w1 = w * (q - p))
       if (deriv >= 2L) {
-        out$da_ll <- th * (digamma(y + th) - digamma(th) + alpha + 1 - log(tm) - (y + th) / tm)
-        out$da_d1 <- th * (y - mu) * mu / tm^2
-        out$da_w <- th * mu * (2 * th * mu + y * mu - th * y) / tm^3
+        out$da_ll <- th * (digamma(y + th) - digamma(th) + lq + 1 - q * (1 + y / th))
+        out$da_d1 <- d1 * p
+        out$da_w <- p * q * (2 * th * p + y * (p - q))
       }
       out
     })
@@ -646,6 +648,9 @@ fit_slopes_glm <- function(X, y, Z, group, family, R, maxit, tol, off = NULL) {
   l0 <- ifelse(vi$row == vi$col, ifelse(vi$row == 1L, 0.5, 0.2 / sz[vi$row]), 0)
   start <- c(b0, l0, alpha0)
   contrib <- slopes_glm_contrib(family, X, y, Z, group, R, off)
+  # BHHH steps first: the first quasi-Newton step from a crude start can overshoot onto the flat
+  # large-theta plateau of the negative binomial and stall there
+  start <- ml_bhhh(start, contrib, rep(1, G))
   res <- ml_optimize(start, contrib, rep(1, G), maxit, tol)
   # recover the modes at the optimum
   contrib(res$theta, FALSE)
