@@ -1,5 +1,16 @@
 # Changelog
 
+## panglm 1.7.10
+
+- `panfmm(family = "negbin")` no longer overstates the log-likelihood
+  when a class is close to Poisson (large `theta`): the NB2 terms use
+  [`lbeta()`](https://rdrr.io/r/base/Special.html),
+  [`log1p()`](https://rdrr.io/r/base/Log.html) and an asymptotic digamma
+  difference instead of `lgamma(y + theta) - lgamma(theta)`. On Poisson
+  counts the direct differences gained up to 133 log-likelihood units at
+  `theta` around 3e13, which the optimiser climbed. Fits with moderate
+  `theta` are unchanged.
+
 ## panglm 1.7.9
 
 - Negative binomial random-slope fits near the Poisson limit no longer
