@@ -16,6 +16,11 @@
   before, enough to make Newton steps in `log(theta)` oscillate at the
   bound). On Poisson counts the log-likelihood error drops from 8e-5 to
   below 1e-8.
+- Two-way within NB2 fits (`model = "within", effect = "twoways"`)
+  compute the profile log-likelihood in `theta` without the
+  [`lgamma()`](https://rdrr.io/r/base/Special.html) cancellation near
+  its 1e6 bound: on Poisson counts (2,400 obs) the reported
+  log-likelihood was 5e-6 too high, now exact to 1e-8.
 
 ## panglm 1.7.9
 
