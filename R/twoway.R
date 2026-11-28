@@ -212,10 +212,10 @@ fit_within_twoways_negbin <- function(X, y, group_start, group_size, time, maxit
   scale <- apply(X, 2, function(col) { s <- stats::sd(col); if (s > 0) s else 1 })
   Xs <- sweep(X, 2, scale, "/")
 
+  lfy <- lgamma(y + 1)
+  # nb_lgdiff() and log1p() avoid cancellation as theta approaches its 1e6 bound (Poisson limit)
   nb2_loglik <- function(y, mu, theta) {
-    sum(lgamma(y + theta) - lgamma(theta) - lgamma(y + 1) +
-        theta * log(theta) - theta * log(theta + mu) +
-        y * log(mu) - y * log(theta + mu))
+    sum(nb_lgdiff(y, theta) - lfy - theta * log1p(mu / theta) + y * log(mu / (theta + mu)))
   }
 
   eta <- rep(0, n)
