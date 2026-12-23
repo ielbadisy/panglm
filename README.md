@@ -1,5 +1,5 @@
 
-# panglm <img src="man/figures/logo.svg" align="right" height="139" alt="panglm logo" />
+# panglm <img src="man/figures/logo.png" align="right" height="139" alt="panglm hex logo: a mastic branch with berries" />
 
 <!-- badges: start -->
 
